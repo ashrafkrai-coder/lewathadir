@@ -4,7 +4,7 @@
  * ============================================================ */
 import * as faceapi from './vendor/face-api.esm.js';
 import { isLate, lateCategory, lateOccurrence as countLateOccurrence } from './lateRules.js';
-import { execUrl, matchSheetStudent, sanitize, studentLevel } from './appUtils.js';
+import { execUrl, matchSheetStudent, sanitize, studentLevel, attendanceSessions } from './appUtils.js';
 
 const MODEL_URL = './vendor/models';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx1phTIJdcq_Gc8ycKgt7-vSWckql00OrD6sLZihDIm2ap13TFumwv6MWTtmvkXEqWmcw/exec';
@@ -341,6 +341,17 @@ function lateInfo(id, r) {
 }
 
 /* ---------------- Paparan: senarai kehadiran ---------------- */
+function updateDateSession() {
+  const date = $('fDate').value || todayStr();
+  const session = attendanceSessions(date, attendance, settings.sesi);
+  $('calendarDay').textContent = session.day || 'Tarikh';
+  const select = $('fSesi');
+  select.replaceChildren(...session.options.map(value => new Option(value || 'Tanpa sesi', value)));
+  select.value = session.selected;
+  $('legacySession').hidden = !session.legacy;
+  $('lateCountLabel').textContent = date === todayStr() ? 'Lewat hari ini' : 'Lewat tarikh dipilih';
+}
+
 function renderAttendance() {
   const rec = attendance[attKey()] || {};
   const list = $('attList');
@@ -370,6 +381,8 @@ function renderAttendance() {
     return classOk && nameOk;
   }) : activeStudents().filter((s) => revealedLateStudents.has(s.id) && !!rec[s.id] && isLate(rec[s.id].masa));
   $('attResults').hidden = visible.length === 0 && !searching;
+  $('recordPlaceholder').hidden = visible.length > 0 || searching;
+  $('recordPlaceholderText').textContent = lateToday ? 'Cari murid untuk melihat rekod' : 'Tiada rekod lewat';
   $('attEmpty').hidden = visible.length > 0;
 
   list.innerHTML = visible.map((s, index) => {
@@ -1037,7 +1050,7 @@ $('attClassSearch').addEventListener('change', (e) => {
   attClassSearch = e.target.value;
   renderAttendance();
 });
-$('fDate').addEventListener('change', renderAttendance);
+$('fDate').addEventListener('change', () => { updateDateSession(); renderAttendance(); });
 $('fSesi').addEventListener('input', () => {
   settings.sesi = $('fSesi').value;
   saveSettings();
@@ -1210,6 +1223,7 @@ $('logoutBtn').addEventListener('click', () => {
 function updateNet() {
   const on = navigator.onLine;
   const label = on ? 'Dalam talian' : 'Luar talian';
+  $('netText').textContent = label;
   $('netBadge').title = label;
   $('netBadge').setAttribute('aria-label', label);
   $('netBadge').classList.toggle('pill-online', on);
@@ -1243,7 +1257,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------------- Permulaan ---------------- */
 $('fDate').value = todayStr();
-$('fSesi').value = settings.sesi || '';
+updateDateSession();
 $('sUrl').value = settings.scriptUrl || '';
 $('sToken').value = settings.token || '';
 $('sThr').value = settings.threshold;

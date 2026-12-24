@@ -7,8 +7,8 @@
   <meta name="description" content="Rekod kehadiran murid melalui pengecaman wajah. Data wajah disimpan pada peranti guru sahaja." />
 
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#030b09" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#eff9f6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1b17" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)" />
   <meta name="color-scheme" content="dark light" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -21,8 +21,12 @@
 <body>
   <div class="app">
     <header class="navbar">
-      <div class="nav-side"><span id="netBadge" class="net-light pill-online" role="status" title="Dalam talian" aria-label="Dalam talian"></span></div>
-      <div class="nav-title">Hadir Lewat</div>
+      <div class="nav-brand">
+        <img src="icons/icon-192.png" alt="" width="42" height="42" class="brand-icon" />
+        <div class="nav-brand-copy"><div class="nav-title">Hadir Lewat</div>
+          <div class="nav-network"><span id="netBadge" class="net-light pill-online" role="status" title="Dalam talian" aria-label="Dalam talian"></span><span id="netText">Dalam talian</span></div>
+        </div>
+      </div>
       <div class="nav-side nav-right"><button id="loginAdminBtn" class="btn-link">Pentadbir</button><button id="logoutBtn" class="btn-link" hidden>Log keluar</button><button id="installBtn" class="btn-link" hidden>Pasang</button></div>
     </header>
 
@@ -31,25 +35,24 @@
       <section id="tab-scan" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnScan">
         <h1 class="large-title">Kehadiran</h1>
 
-        <div class="group duo">
-          <label class="form-row">
-            <span class="form-label">Tarikh</span>
-            <input type="date" id="fDate" />
-          </label>
-          <label class="form-row">
-            <span class="form-label">Hari</span>
-            <select id="fSesi" aria-label="Hari">
-              <option value="">Pilih hari</option>
-              <option value="Isnin">Isnin</option>
-              <option value="Selasa">Selasa</option>
-              <option value="Rabu">Rabu</option>
-              <option value="Khamis">Khamis</option>
-              <option value="Jumaat">Jumaat</option>
-              <option value="Sabtu">Sabtu</option>
-              <option value="Ahad">Ahad</option>
-            </select>
-          </label>
+        <div class="overview-strip">
+          <div class="date-overview">
+            <svg class="ui-icon calendar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+            <div class="date-copy">
+              <span id="calendarDay" class="calendar-day">Hari</span>
+              <input type="date" id="fDate" aria-label="Tarikh rekod" />
+            </div>
+          </div>
+          <div class="late-overview"><b id="cntLate" aria-live="polite">0</b><span id="lateCountLabel">Lewat hari ini</span></div>
+          <div id="lateByLevel" class="level-stats overview-levels"></div>
         </div>
+        <label id="legacySession" class="legacy-session" hidden>
+          <span>Rekod sesi lama</span>
+          <select id="fSesi" aria-label="Pilih sesi rekod lama">
+            <option value="">Tanpa sesi</option>
+          </select>
+          <small>Rekod asal dikekalkan mengikut sesi yang disimpan.</small>
+        </label>
 
         <div class="scan-grid">
         <div class="scan-cam">
@@ -64,7 +67,7 @@
               <path d="M8 22V14a6 6 0 0 1 6-6h8M42 8h8a6 6 0 0 1 6 6v8M56 42v8a6 6 0 0 1-6 6h-8M22 56h-8a6 6 0 0 1-6-6v-8" />
               <path d="M24 26v4M40 26v4M32 28v8h-3M24 43c4 4 12 4 16 0" />
             </svg>
-            <p id="phScanText">Tekan <strong>Mula Imbas</strong>. Murid melihat ke kamera satu demi satu atau beberapa orang sekali gus.</p>
+            <p id="phScanText"><strong>Sedia untuk mengimbas</strong><br/>Murid melihat ke kamera satu demi satu atau beberapa orang sekali gus.</p>
           </div>
         </div>
 
@@ -76,27 +79,24 @@
         </div>
         <div class="scan-side">
 
-        <div class="summary-card">
-          <div class="stats">
-            <div class="stat"><b id="cntLate" class="c-warn">0</b><small>Lewat Hari Ini</small></div>
-          </div>
-          <div id="lateByLevel" class="level-stats"></div>
-        </div>
-
-        <h2 class="section-label">Cari murid</h2>
+        <h2 class="section-label records-title">Rekod kehadiran</h2>
         <div class="group pad search-box">
-          <label class="form-row"><span class="form-label">Nama</span><input id="attNameSearch" type="search" placeholder="Taip nama murid" autocomplete="off" /></label>
-          <label class="form-row"><span class="form-label">Kelas</span><select id="attClassSearch"><option value="">Semua kelas</option></select></label>
+          <label class="form-row"><svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="form-label">Nama</span><input id="attNameSearch" aria-label="Cari nama murid" type="search" placeholder="Cari nama murid" autocomplete="off" /></label>
+          <label class="form-row"><span class="form-label">Kelas</span><select id="attClassSearch" aria-label="Tapis kelas"><option value="">Semua kelas</option></select><svg class="ui-icon select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></label>
           <p class="muted">Nama disembunyikan sehingga dipadankan oleh wajah atau ditemui melalui carian.</p>
+        </div>
+        <div id="recordPlaceholder" class="record-placeholder" role="status">
+          <span class="record-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6"/></svg></span>
+          <b id="recordPlaceholderText">Tiada rekod lewat</b>
         </div>
         <div id="attResults" hidden>
           <h2 class="section-label">Senarai murid</h2>
           <ul id="attList" class="list"></ul>
-          <p id="attEmpty" class="empty" hidden>Belum ada murid. Buka tab <strong>Murid</strong> untuk menambah senarai.</p>
+          <p id="attEmpty" class="empty" hidden>Tiada padanan murid. Semak nama atau pilihan kelas.</p>
         </div>
 
         <div class="controls pdf-row">
-          <button id="btnPdf" class="btn">Eksport ke PDF</button>
+          <button id="btnPdf" class="btn">Eksport PDF</button>
         </div>
         <section id="pdfReport" aria-hidden="true"></section>
         </div>
@@ -245,13 +245,13 @@
         <h1 class="large-title">Laporan Lewat</h1>
         <div class="group pad">
           <label class="form-row"><span class="form-label">Bulan</span><input type="month" id="reportMonth" /></label>
-          <div class="controls tight"><button id="btnReportRefresh" class="btn btn-primary">Kemaskini laporan</button><button id="btnReportPdf" class="btn">Eksport ke PDF</button></div>
+          <div class="controls tight"><button id="btnReportRefresh" class="btn btn-primary">Kemaskini laporan</button><button id="btnReportPdf" class="btn">Eksport PDF</button></div>
         </div>
         <h2 class="section-label">Ringkasan murid</h2>
         <ul id="lateReport" class="list"></ul>
         <p id="lateReportEmpty" class="empty">Tiada rekod lewat pada bulan dipilih.</p>
       </section>
-      <footer class="tagline">Developed by ustazashraf v 1.0</footer>
+      <footer class="tagline">Developed by ustazashraf · v2.0</footer>
     </main>
 
     <div id="iosHint" class="ios-hint" hidden>

@@ -37,3 +37,29 @@ test('studentLevel mengenal pasti tingkatan daripada format kelas lazim', () => 
   assert.equal(studentLevel('Form 4 Bestari'), 'Tingkatan 4');
   assert.equal(studentLevel('T5 Cemerlang'), 'Tingkatan 5');
 });
+
+import { calendarWeekday, attendanceSessions } from '../appUtils.js';
+
+test('hari kalendar sebenar, tidak bergantung kepada zon waktu', () => {
+  assert.equal(calendarWeekday('2026-12-24'), 'Khamis');
+  assert.equal(calendarWeekday('2027-01-04'), 'Isnin');
+  assert.equal(calendarWeekday('2026-02-30'), '');
+});
+
+test('tarikh baharu menggunakan hari tepat, sesi lama kekal boleh dicapai', () => {
+  const old = {'2026-12-24|Isnin': {demo: {masa:'08:00'}}};
+  assert.equal(attendanceSessions('2026-12-25', old, 'Isnin').selected, 'Jumaat');
+  const result = attendanceSessions('2026-12-24', old);
+  assert.equal(result.day, 'Khamis');
+  assert.equal(result.selected, 'Isnin');
+  assert.equal(result.legacy, true);
+  assert.deepEqual(result.options, ['Khamis', 'Isnin']);
+  assert.deepEqual(old, {'2026-12-24|Isnin': {demo: {masa:'08:00'}}});
+});
+
+test('rekod sesi kosong dan lebih daripada satu sesi tidak dipadam', () => {
+  const records = {'2026-12-24|-': {a: {}}, '2026-12-24|Rabu': {b: {}}};
+  assert.deepEqual(attendanceSessions('2026-12-24', records, 'Rabu').options, ['Khamis', '', 'Rabu']);
+  assert.equal(attendanceSessions('2026-12-24', records, 'Rabu').selected, 'Rabu');
+  assert.equal(attendanceSessions('2026-12-24', {...records, '2026-12-24|Khamis': {c: {}}}).selected, 'Khamis');
+});

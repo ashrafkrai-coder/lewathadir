@@ -41,3 +41,25 @@ export function studentLevel(className) {
     || value.match(/^([1-5])(?:\s|$)/);
   return match ? `Tingkatan ${match[1]}` : (value ? 'Lain-lain' : 'Belum ditetapkan');
 }
+
+
+// Tarikh kalendar bebas daripada zon waktu; rekod sesi lama tidak ditulis semula.
+export function calendarWeekday(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return '';
+  const d = new Date(date + 'T12:00:00Z');
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== date) return '';
+  return ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'][d.getUTCDay()];
+}
+
+export function attendanceSessions(date, attendance, preferred = '') {
+  const day = calendarWeekday(date);
+  const prefix = date + '|';
+  const existing = Object.keys(attendance || {})
+    .filter(key => key.startsWith(prefix) && Object.keys(attendance[key] || {}).length > 0)
+    .map(key => key.slice(prefix.length) === '-' ? '' : key.slice(prefix.length));
+  const options = [...new Set([day, ...existing])];
+  const selected = existing.includes(day) ? day
+    : existing.includes(preferred) ? preferred
+    : existing.length ? existing[0] : day;
+  return { day, options, selected, legacy: existing.some(value => value !== day) };
+}
