@@ -3,7 +3,7 @@
  * jadi aplikasi berfungsi sepenuhnya luar talian selepas larian pertama.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.0-hadir-lewat';
+const VERSION = 'v3.0-hadir-lewat';
 const CACHE = `hadir-lewat-${VERSION}`;
 
 const PRECACHE = [
@@ -18,6 +18,7 @@ const PRECACHE = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  './icons/logo-smk-taman-medan.jpg',
   './vendor/face-api.esm.js',
   './vendor/models/tiny_face_detector_model-weights_manifest.json',
   './vendor/models/tiny_face_detector_model.bin',

@@ -285,7 +285,17 @@ function updateAdminMode() {
   document.querySelectorAll('[data-admin-only]').forEach((el) => { el.hidden = !isAdmin; });
   $('loginBtn').hidden = Boolean(currentUser);
   $('logoutBtn').hidden = !currentUser;
-  $('userBadge').textContent = currentUser ? `${currentUser.displayName} · ${currentUser.role}` : '';
+  const name = String(currentUser?.displayName || currentUser?.username || 'Pengguna').trim() || 'Pengguna';
+  const initial = (name.match(/\p{L}/u)?.[0] || '?').toLocaleUpperCase('ms-MY');
+  $('profileBtn').hidden = !currentUser;
+  $('profilePdf').hidden = !currentUser || isAdmin;
+  $('profileInitial').textContent = initial;
+  $('profileInitialLarge').textContent = initial;
+  $('profileName').textContent = currentUser ? name : '';
+  $('userBadge').textContent = currentUser?.role || '';
+  $('profileBtn').title = currentUser ? name : 'Profil';
+  $('profileBtn').setAttribute('aria-label', currentUser ? `Menu profil: ${name}` : 'Menu profil');
+  if (!currentUser && $('profileMenu').open) $('profileMenu').close();
   if (!isAdmin && document.querySelector('.tab-btn.active')?.dataset.tab !== 'scan') switchTab('scan');
   renderAttendance();
 }
@@ -343,6 +353,24 @@ function beep(frequency = 880) {
   } catch {}
 }
 
+// Clock is presentation only; existing stored attendance times and rules stay unchanged.
+function updateDisplayClock() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date());
+  const hour = Number(parts.find(p => p.type === 'hour')?.value);
+  const minute = parts.find(p => p.type === 'minute')?.value || '00';
+  $('liveTime').textContent = `${hour % 12 || 12}:${minute} ${hour < 12 ? 'PG' : 'PTG'}`;
+}
+
+function updateCameraBadge(state) {
+  $('cameraPill').dataset.state = state;
+  $('cameraPillText').textContent = ({ready:'Sedia', loading:'Memuatkan', active:'Aktif', error:'Ralat'})[state] || 'Sedia';
+}
+function resetScanPlaceholder() {
+  $('phScanText').innerHTML = '<strong>Sedia mengimbas</strong><br/>Halakan wajah murid ke kamera';
+}
+
 /* ---------------- Rekod kehadiran ---------------- */
 const attKey = () => `${sanitize($('fDate').value || todayStr(), 10)}|${sanitize($('fSesi').value, 60) || '-'}`;
 function currentAtt() {
@@ -390,6 +418,8 @@ function updateDateSession() {
   const date = $('fDate').value || todayStr();
   const session = attendanceSessions(date, attendance, settings.sesi);
   $('calendarDay').textContent = session.day || 'Tarikh';
+  const [year, month, day] = date.split('-');
+  $('dateDisplay').textContent = day && month && year ? `${day}/${month}/${year}` : date;
   const select = $('fSesi');
   select.replaceChildren(...session.options.map(value => new Option(value || 'Tanpa sesi', value)));
   select.value = session.selected;
@@ -684,9 +714,12 @@ async function toggleScan() {
     $('btnFlipScan').disabled = true;
     $('fpsTag').hidden = true;
     $('statusScan').textContent = 'Dihentikan.';
+    updateCameraBadge('ready');
+    resetScanPlaceholder();
     return;
   }
   btn.disabled = true;
+  updateCameraBadge('loading');
   const ph = $('phScan');
   ph.classList.add('loading');
   const setText = (t) => {
@@ -699,6 +732,7 @@ async function toggleScan() {
     await openCamera($('vidScan'));
     active = { video: $('vidScan'), canvas: $('cvScan'), stage: $('stageScan'), mode: 'scan' };
     $('stageScan').classList.add('live');
+    updateCameraBadge('active');
     btn.textContent = 'Henti Imbas';
     btn.classList.add('running');
     $('btnFlipScan').disabled = false;
@@ -714,6 +748,7 @@ async function toggleScan() {
     const msg = cameraError(err);
     $('statusScan').textContent = msg;
     $('statusScan').classList.add('error');
+    updateCameraBadge('error');
     $('phScanText').innerHTML = 'Gagal memulakan. Tekan <strong>Mula Imbas</strong> untuk cuba lagi.';
   } finally {
     ph.classList.remove('loading');
@@ -1036,6 +1071,7 @@ async function sendToSheet(auto = false) {
 
 /* ---------------- Tab ---------------- */
 function switchTab(name) {
+  if (name !== 'scan' && !isAdmin) return;
   // Lepaskan kamera apabila bertukar tab
   if (loopActive) {
     if (active && active.mode === 'enrol') finishEnrol();
@@ -1046,6 +1082,8 @@ function switchTab(name) {
       $('btnFlipScan').disabled = true;
       $('fpsTag').hidden = true;
       $('statusScan').textContent = 'Dihentikan.';
+      updateCameraBadge('ready');
+      resetScanPlaceholder();
     }
   }
   document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -1068,7 +1106,7 @@ document.querySelectorAll('.tab-btn').forEach((b) => {
   b.addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
-    const tabs = [...document.querySelectorAll('.tab-btn')];
+    const tabs = [...document.querySelectorAll('.tab-btn:not([hidden])')];
     const next = (tabs.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
     tabs[next].click();
     tabs[next].focus();
@@ -1165,6 +1203,22 @@ $('btnEnrolReset').addEventListener('click', () => {
 $('btnEnrolCancel').addEventListener('click', finishEnrol);
 
 $('btnPdf').addEventListener('click', exportPdf);
+// Daily PDF remains available to logged-in non-admin users in the profile menu.
+$('profilePdf').addEventListener('click', () => {
+  $('profileMenu').close();
+  exportPdf();
+});
+$('reportsShortcut').addEventListener('click', () => {
+  if (isAdmin) { switchTab('reports'); renderLateReport(); }
+});
+$('profileReport').addEventListener('click', () => {
+  $('profileMenu').close();
+  if (isAdmin) { switchTab('reports'); renderLateReport(); }
+});
+$('profileBtn').addEventListener('click', () => {
+  if (currentUser && !$('profileMenu').open) $('profileMenu').showModal();
+});
+$('profileClose').addEventListener('click', () => $('profileMenu').close());
 
 /* Tetapan */
 function bindSetting(id, key, transform = (v) => v, after) {
@@ -1278,8 +1332,13 @@ $('authSubmit').addEventListener('click', submitAuth);
 }));
 $('authTabLogin').addEventListener('click', () => { $('authMode').value = 'login'; updateAuthForm(); });
 $('authTabRegister').addEventListener('click', async () => { $('authMode').value = 'register'; updateAuthForm(); await refreshAuthStatus(); });
-$('loginBtn').addEventListener('click', () => initAuth(true));
+$('loginBtn').addEventListener('click', () => {
+  if ($('profileMenu').open) $('profileMenu').close();
+  initAuth(true);
+});
 $('logoutBtn').addEventListener('click', () => {
+  if ($('profileMenu').open) $('profileMenu').close();
+  switchTab('scan');
   clearAuth();
   updateAdminMode();
   initAuth(true);
@@ -1304,13 +1363,33 @@ window.addEventListener('beforeinstallprompt', (e) => {
   deferredPrompt = e;
   $('installBtn').hidden = false;
 });
-$('installBtn').addEventListener('click', async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice;
+async function requestPwaInstall() {
+  if ($('profileMenu').open) $('profileMenu').close();
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+    toast('Aplikasi sudah dipasang.', 'ok');
+    return;
+  }
+  if (!deferredPrompt) {
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      $('iosHint').hidden = false;
+      toast('Safari: Kongsi → Tambah ke Skrin Utama.');
+    } else {
+      toast('Menu pelayar → Pasang aplikasi / Tambah ke Skrin Utama.');
+    }
+    return;
+  }
+  const prompt = deferredPrompt;
   deferredPrompt = null;
+  try {
+    await prompt.prompt();
+    await prompt.userChoice;
+  } catch {
+    toast('Buka menu pelayar untuk memasang aplikasi.');
+  }
   $('installBtn').hidden = true;
-});
+}
+$('installBtn').addEventListener('click', requestPwaInstall);
+$('profileInstall').addEventListener('click', requestPwaInstall);
 window.addEventListener('appinstalled', () => ($('installBtn').hidden = true));
 if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !(window.navigator.standalone === true)) $('iosHint').hidden = false;
 
@@ -1324,6 +1403,8 @@ document.addEventListener('visibilitychange', () => {
 /* ---------------- Permulaan ---------------- */
 $('fDate').value = todayStr();
 updateDateSession();
+updateDisplayClock();
+setInterval(updateDisplayClock, 15000);
 $('sUrl').value = settings.scriptUrl || '';
 $('sToken').value = settings.token || '';
 $('sThr').value = settings.threshold;

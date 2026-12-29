@@ -7,9 +7,8 @@
   <meta name="description" content="Rekod kehadiran murid melalui pengecaman wajah. Data wajah disimpan pada peranti guru sahaja." />
 
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0b1b17" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)" />
-  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0d5140" />
+  <meta name="color-scheme" content="light" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -27,23 +26,23 @@
           <div class="nav-network"><span id="netBadge" class="net-light pill-online" role="status" title="Dalam talian" aria-label="Dalam talian"></span><span id="netText">Dalam talian</span></div>
         </div>
       </div>
-      <div class="nav-side nav-right"><span id="userBadge" class="muted"></span><button id="loginBtn" class="btn-link" hidden>Log masuk</button><button id="logoutBtn" class="btn-link" hidden>Log keluar</button><button id="installBtn" class="btn-link install-btn" aria-label="Pasang aplikasi" title="Pasang aplikasi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+      <div class="nav-side nav-right"><button id="installBtn" class="btn-link install-btn" aria-label="Pasang aplikasi" title="Pasang aplikasi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button><button type="button" id="profileBtn" class="profile-btn" aria-label="Menu profil" hidden><span id="profileInitial" aria-hidden="true">?</span></button></div>
     </header>
 
     <main class="main">
       <!-- ============ TAB IMBAS ============ -->
       <section id="tab-scan" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnScan">
-        <h1 class="large-title">Kehadiran</h1>
+        <h1 class="large-title">Kehadiran</h1><div class="page-kicker"><span>REKOD KEHADIRAN</span></div>
 
         <div class="overview-strip">
           <div class="date-overview">
             <svg class="ui-icon calendar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
             <div class="date-copy">
               <span id="calendarDay" class="calendar-day">Hari</span>
-              <input type="date" id="fDate" aria-label="Tarikh rekod" />
+              <div class="date-picker"><span id="dateDisplay" aria-hidden="true"></span><input type="date" id="fDate" aria-label="Tarikh rekod" /></div><span class="live-time" id="liveTime"></span>
             </div>
           </div>
-          <div class="late-overview"><b id="cntLate" aria-live="polite">0</b><span id="lateCountLabel">Lewat hari ini</span></div>
+          <div class="late-overview"><span id="lateCountLabel">Lewat hari ini</span><div class="late-number"><b id="cntLate" aria-live="polite">0</b><span>murid</span></div></div>
           <div id="lateByLevel" class="level-stats overview-levels"></div>
         </div>
         <label id="legacySession" class="legacy-session" hidden>
@@ -56,7 +55,7 @@
 
         <div class="scan-grid">
         <div class="scan-cam">
-        <div class="stage" id="stageScan">
+        <div class="scanner-heading"><div><span class="scanner-eyebrow">IMBASAN WAJAH</span><h2>Kamera</h2></div><span id="cameraPill" class="camera-pill"><i aria-hidden="true"></i><span id="cameraPillText">Sedia</span></span></div><div class="stage" id="stageScan">
           <video id="vidScan" playsinline muted autoplay></video>
           <canvas id="cvScan"></canvas>
           <span class="bracket tl"></span><span class="bracket tr"></span>
@@ -67,19 +66,18 @@
               <path d="M8 22V14a6 6 0 0 1 6-6h8M42 8h8a6 6 0 0 1 6 6v8M56 42v8a6 6 0 0 1-6 6h-8M22 56h-8a6 6 0 0 1-6-6v-8" />
               <path d="M24 26v4M40 26v4M32 28v8h-3M24 43c4 4 12 4 16 0" />
             </svg>
-            <p id="phScanText"><strong>Sedia untuk mengimbas</strong><br/>Murid melihat ke kamera satu demi satu atau beberapa orang sekali gus.</p>
-          </div>
+            <p id="phScanText"><strong>Sedia mengimbas</strong><br/>Halakan wajah murid ke kamera</p>
+          </div><button type="button" id="btnFlipScan" class="btn cam-flip" title="Tukar Kamera" aria-label="Tukar Kamera" disabled></button>
         </div>
 
         <div class="controls">
           <button id="btnScan" class="btn btn-primary">Mula Imbas</button>
-          <button id="btnFlipScan" class="btn" disabled>Tukar Kamera</button>
         </div>
         <p id="statusScan" class="status-line" role="status">Sedia.</p>
         </div>
         <div class="scan-side">
 
-        <h2 class="section-label records-title">Rekod kehadiran</h2>
+        <div class="records-head"><h2 class="section-label records-title">Rekod kehadiran</h2><button id="reportsShortcut" class="text-btn" data-admin-only hidden>Laporan</button></div>
         <div class="group pad search-box">
           <label class="form-row"><svg class="ui-icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="form-label">Nama</span><input id="attNameSearch" aria-label="Cari nama murid" type="search" placeholder="Cari nama murid" autocomplete="off" /></label>
           <label class="form-row"><span class="form-label">Kelas</span><select id="attClassSearch" aria-label="Tapis kelas"><option value="">Semua kelas</option></select><svg class="ui-icon select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></label>
@@ -95,10 +93,7 @@
           <p id="attEmpty" class="empty" hidden>Tiada padanan murid. Semak nama atau pilihan kelas.</p>
         </div>
 
-        <div class="controls pdf-row">
-          <button id="btnPdf" class="btn">Eksport PDF</button>
-        </div>
-        <section id="pdfReport" aria-hidden="true"></section>
+
         </div>
         </div>
       </section>
@@ -247,12 +242,13 @@
           <label class="form-row"><span class="form-label">Bulan</span><input type="month" id="reportMonth" /></label>
           <div class="controls tight"><button id="btnReportRefresh" class="btn btn-primary">Kemaskini laporan</button><button id="btnReportPdf" class="btn">Eksport PDF</button></div>
         </div>
-        <h2 class="section-label">Ringkasan murid</h2>
+        <div class="group pad daily-report"><h2 class="section-label">Laporan harian</h2><p class="muted">Eksport rekod tarikh yang dipilih pada laman Imbas.</p><button id="btnPdf" class="btn block">Eksport PDF harian</button></div><h2 class="section-label">Ringkasan murid</h2>
         <ul id="lateReport" class="list"></ul>
         <p id="lateReportEmpty" class="empty">Tiada rekod lewat pada bulan dipilih.</p>
       </section>
-      <footer class="tagline">Developed by ustazashraf · v2.0</footer>
+      <footer class="tagline">Developed by ustazashraf · v3.0</footer>
     </main>
+    <section id="pdfReport" aria-hidden="true"></section>
 
     <div id="iosHint" class="ios-hint" hidden>
       Pada iPhone/iPad: tekan <strong>Kongsi</strong> kemudian <strong>Tambah ke Skrin Utama</strong>.
@@ -320,6 +316,15 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <dialog id="profileMenu" aria-labelledby="profileTitle">
+    <div class="modal-head"><h2 id="profileTitle">Profil</h2><button type="button" id="profileClose" class="text-btn" aria-label="Tutup profil">✕</button></div>
+    <div class="profile-account"><span class="profile-avatar-large" id="profileInitialLarge" aria-hidden="true">?</span><div><strong id="profileName"></strong><p id="userBadge" class="muted"></p></div></div>
+    <button type="button" id="profileInstall" class="btn block">Pasang aplikasi</button>
+    <button type="button" id="profileReport" class="btn block" data-admin-only hidden>Laporan harian</button>
+    <button type="button" id="profilePdf" class="btn block">Eksport PDF harian</button>
+    <button type="button" id="loginBtn" class="btn block" hidden>Log masuk</button>
+    <button type="button" id="logoutBtn" class="btn block" hidden>Log keluar</button>
+  </dialog>
 
   <script type="module" src="app.js"></script>
   <script>
