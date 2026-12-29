@@ -75,6 +75,7 @@ let currentUser = load(LS.auth, null) || (() => {
   try { return JSON.parse(sessionStorage.getItem(LS.auth) || 'null'); } catch { return null; }
 })();
 let isAdmin = currentUser?.role === 'Admin';
+let authAccountStatus = null;
 let adminActivityTimer = 0;
 let adminLastActivity = Date.now();
 
@@ -156,11 +157,6 @@ async function hashSecret(secret, salt) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function getAccounts() {
-  const accounts = load(LS.accounts, []);
-  return Array.isArray(accounts) ? accounts : [];
-}
-
 function persistAuth(user, remember) {
   currentUser = user;
   isAdmin = user.role === 'Admin';
@@ -190,6 +186,30 @@ function initAuth(open = true) {
   updateAdminMode();
 }
 
+async function authRequest(action, data = {}) {
+  const scriptUrl = execUrl(settings.scriptUrl, GAS_URL);
+  if (!scriptUrl) throw new Error('URL Google Sheet belum ditetapkan dalam Tetapan.');
+  const response = await fetch(scriptUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, token: settings.token || '', ...data })
+  });
+  if (!response.ok) throw new Error(`Sambungan Google Sheet gagal (${response.status}).`);
+  const result = await response.json();
+  if (!result.ok) throw new Error(result.error || 'Operasi akaun gagal.');
+  return result;
+}
+
+async function refreshAuthStatus() {
+  try {
+    const result = await authRequest('authStatus');
+    authAccountStatus = result.firstRegistration ? 0 : 1;
+    updateAuthForm();
+  } catch (error) {
+    // Status akan disahkan semula oleh server ketika pendaftaran/log masuk.
+  }
+}
+
 async function submitAuth() {
   const mode = $('authMode').value;
   const username = $('authUsername').value.trim();
@@ -207,43 +227,27 @@ async function submitAuth() {
     error.hidden = false;
     return;
   }
-
-  const accounts = getAccounts();
-  if (mode === 'register') {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  try {
+    if (mode === 'register' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       error.textContent = 'Sila masukkan alamat e-mel yang sah.';
       error.hidden = false;
       return;
     }
-    const firstRegistration = accounts.length === 0;
-    const role = firstRegistration ? 'Admin' : $('authRole').value;
-    if (!ROLES.includes(role) || (role === 'Admin' && !firstRegistration)) {
-      error.textContent = 'Sila pilih peranan yang sah.';
-      error.hidden = false;
-      return;
-    }
-    if (accounts.some((account) => account.username.toLowerCase() === username.toLowerCase())) {
-      error.textContent = 'Nama pengguna sudah digunakan.';
-      error.hidden = false;
-      return;
-    }
-    const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    const account = { username, email, displayName: username, role, salt, hash: await hashSecret(password, salt) };
-    accounts.push(account);
-    if (!save(LS.accounts, accounts)) return;
-    persistAuth({ username, displayName: username, role }, $('authRemember').checked);
+    const result = await authRequest(mode === 'register' ? 'daftarPengguna' : 'loginPengguna', {
+      username,
+      email,
+      password,
+      role: $('authRole').value
+    });
+    const user = result.pengguna;
+    persistAuth(user, $('authRemember').checked);
     $('authOverlay').hidden = true;
-    toast(`Pendaftaran berjaya sebagai ${role}. Anda telah log masuk.`, 'ok');
-  } else {
-    const account = accounts.find((item) => item.username.toLowerCase() === username.toLowerCase());
-    if (!account || (await hashSecret(password, account.salt)) !== account.hash) {
-      error.textContent = 'Nama pengguna atau kata laluan tidak betul.';
-      error.hidden = false;
-      return;
-    }
-    persistAuth({ username: account.username, displayName: account.username, role: account.role }, $('authRemember').checked);
-    $('authOverlay').hidden = true;
-    toast('Log masuk berjaya.', 'ok');
+    authAccountStatus = 1;
+    toast(mode === 'register' ? `Pendaftaran berjaya sebagai ${user.role}. Anda telah log masuk.` : 'Log masuk berjaya.', 'ok');
+  } catch (caught) {
+    error.textContent = caught.message || 'Operasi akaun gagal.';
+    error.hidden = false;
+    return;
   }
   updateAdminMode();
   renderAttendance();
@@ -1252,12 +1256,12 @@ function updateAuthForm() {
   $('authTabRegister').setAttribute('aria-selected', String(register));
   $('authSubmit').textContent = register ? 'Daftar & log masuk' : 'Log masuk';
   $('authTitle').textContent = register ? 'Daftar akaun' : 'Log masuk';
+  const firstRegistration = authAccountStatus === 0 || authAccountStatus === null;
   $('authDesc').textContent = register
-    ? (getAccounts().length === 0 ? 'Pendaftaran pertama akan diberikan peranan Admin.' : 'Cipta akaun dan pilih peranan anda.')
+    ? (firstRegistration ? 'Pendaftaran pertama akan diberikan peranan Admin.' : 'Cipta akaun dan pilih peranan anda.')
     : 'Log masuk untuk merekod dan mengurus kehadiran.';
   $('authPassword').autocomplete = register ? 'new-password' : 'current-password';
   if (register) {
-    const firstRegistration = getAccounts().length === 0;
     $('authRoleField').hidden = firstRegistration;
     if (firstRegistration) {
       $('authRole').innerHTML = '<option value="Admin">Admin</option>';
@@ -1273,7 +1277,7 @@ $('authSubmit').addEventListener('click', submitAuth);
   if (e.key === 'Enter') submitAuth();
 }));
 $('authTabLogin').addEventListener('click', () => { $('authMode').value = 'login'; updateAuthForm(); });
-$('authTabRegister').addEventListener('click', () => { $('authMode').value = 'register'; updateAuthForm(); });
+$('authTabRegister').addEventListener('click', async () => { $('authMode').value = 'register'; updateAuthForm(); await refreshAuthStatus(); });
 $('loginBtn').addEventListener('click', () => initAuth(true));
 $('logoutBtn').addEventListener('click', () => {
   clearAuth();
@@ -1341,5 +1345,6 @@ renderAttendance();
 renderStudents();
 updateAdminMode();
 updateAuthForm();
+refreshAuthStatus();
 initAuth(false);
 if (currentUser && isAdmin) initConsent();

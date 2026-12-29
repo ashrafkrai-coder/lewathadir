@@ -780,6 +780,9 @@ html,body { background: var(--bg); font-size: 16px; letter-spacing: -.012em; }
 .nav-network .net-light { width: 8px; height: 8px; margin: 0; box-shadow: none; }
 .nav-right { gap: 5px; flex: none; }
 .navbar .btn-link { border-radius: 12px; min-height: 40px; padding: 8px 11px; background: var(--surface2); color: var(--blue); font-size: 13px; font-weight: 650; }
+.navbar .install-btn { width:40px; min-width:40px; padding:8px; display:inline-grid; place-items:center; }
+.navbar .install-btn[hidden] { display:none; }
+.install-btn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .main { padding: 16px 15px calc(var(--tab-h) + var(--safe-bottom) + 12px); max-width: 700px; }
 .group,.list,.summary-card { background: var(--surface); border: 1px solid var(--card-border); border-radius: 16px; box-shadow: none; }
 .section-label { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--text); font-weight: 700; }

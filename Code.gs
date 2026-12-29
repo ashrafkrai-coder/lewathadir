@@ -7,6 +7,7 @@
  *                Satu tab bagi setiap kelas, cth "Jadual 5 Anjal". Dibina semula setiap kali hantar.
  *  - Log       : rekod tambah-sahaja (tidak pernah ditimpa) bagi setiap hantaran dan setiap perubahan status.
  *  - Senarai   : (pilihan) Nama di lajur A, Kelas di lajur B, untuk "Dari Sheet" dalam aplikasi.
+ *  - Pengguna  : akaun pengguna aplikasi (hash kata laluan dan salt).
  *
  * PENTING: skrip ini mesti dibuka dari Sheet anda (Extensions > Apps Script) supaya terikat dengan Sheet.
  * Jika skrip berdiri sendiri, tambah Script property SHEET_ID = ID Sheet (bahagian antara /d/ dan /edit dalam URL).
@@ -18,6 +19,9 @@ const SHEET_REKOD = 'Kehadiran';
 const SHEET_SENARAI = 'Senarai';
 const SHEET_LOG = 'Log';
 const PREFIX_JADUAL = 'Jadual';
+const SHEET_PENGGUNA = 'Pengguna';
+const USER_HEADERS = ['Nama pengguna', 'E-mel', 'Peranan', 'Salt', 'Hash', 'Dicipta'];
+const USER_ROLES = ['Admin', 'Guru bertugas', 'Guru Disiplin', 'PK HEM', 'Pengetua'];
 
 const HEADERS = ['Tarikh', 'Hari', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Lewat', 'Kali Lewat', 'Kesalahan', 'Dikemas kini'];
 const LOG_HEADERS = ['Masa', 'Jenis', 'Tarikh', 'Hari', 'Kelas', 'Nama', 'Sebelum', 'Selepas', 'Kaedah', 'Catatan'];
@@ -43,11 +47,10 @@ function selamatSheet_(value) {
 
 function getSS_() {
   let ss = null;
-  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
-  if (!ss) {
-    const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-    if (id) ss = SpreadsheetApp.openById(id);
-  }
+  // Dalam Web App, ID eksplisit mengelakkan skrip tersasar ke spreadsheet aktif yang lain.
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (id) ss = SpreadsheetApp.openById(id);
+  if (!ss) try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
   if (!ss) {
     throw new Error('Skrip tidak terikat dengan Sheet. Buka Sheet > Extensions > Apps Script, atau tetapkan Script property SHEET_ID.');
   }
@@ -108,13 +111,66 @@ function nowStr_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
 }
 
+function getPenggunaSheet_() {
+  return ensureSheet_(SHEET_PENGGUNA, USER_HEADERS);
+}
+
+function hashPengguna_(secret, salt) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(salt) + ':' + String(secret));
+  return bytes.map(function (b) { return (b < 0 ? b + 256 : b).toString(16).padStart(2, '0'); }).join('');
+}
+
+function authStatus_() {
+  const sh = getPenggunaSheet_();
+  return { ok: true, firstRegistration: sh.getLastRow() < 2 };
+}
+
+function validPassword_(password) {
+  return typeof password === 'string' && password.length >= 8 && /\p{L}/u.test(password) && /\p{N}/u.test(password) && /[^\p{L}\p{N}\s]/u.test(password);
+}
+
+function userOut_(username, email, role) {
+  return { username: String(username), email: String(email), displayName: String(username), role: String(role) };
+}
+
+function daftarPengguna_(d) {
+  const username = String(d.username || '').trim();
+  const email = String(d.email || '').trim();
+  const password = String(d.password || '');
+  if (!username) throw new Error('Nama pengguna diperlukan');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('E-mel tidak sah');
+  if (!validPassword_(password)) throw new Error('Kata laluan mesti minimum 8 aksara dan mengandungi huruf, nombor serta simbol');
+  const sh = getPenggunaSheet_();
+  const last = sh.getLastRow();
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, USER_HEADERS.length).getValues();
+  if (rows.some(function (r) { return String(r[0]).toLowerCase() === username.toLowerCase(); })) throw new Error('Nama pengguna sudah digunakan');
+  const first = rows.length === 0;
+  const role = first ? 'Admin' : String(d.role || '');
+  if (!USER_ROLES.includes(role) || (!first && role === 'Admin')) throw new Error('Peranan tidak sah');
+  const salt = Utilities.getUuid().replace(/-/g, '');
+  sh.appendRow([username, email, role, salt, hashPengguna_(password, salt), nowStr_()]);
+  return userOut_(username, email, role);
+}
+
+function loginPengguna_(d) {
+  const username = String(d.username || '').trim();
+  const password = String(d.password || '');
+  const sh = getPenggunaSheet_();
+  const last = sh.getLastRow();
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, USER_HEADERS.length).getValues();
+  const row = rows.find(function (r) { return String(r[0]).toLowerCase() === username.toLowerCase(); });
+  if (!row || hashPengguna_(password, row[3]) !== String(row[4])) throw new Error('Nama pengguna atau kata laluan tidak betul');
+  return userOut_(row[0], row[1], row[2]);
+}
+
 /* ---------------- Sediakan tab (jalankan sekali) ---------------- */
 function sediakan() {
   getRekodSheet_();
   getLogSheet_();
   ensureSheet_(SHEET_SENARAI, ['Nama', 'Kelas']);
+  getPenggunaSheet_();
   binaSemuaJadual();
-  try { getSS_().toast('Tab Kehadiran, Jadual, Log dan Senarai sedia.', 'Hadir Wajah', 5); } catch (e) {}
+  try { getSS_().toast('Tab Kehadiran, Jadual, Log, Senarai dan Pengguna sedia.', 'Hadir Wajah', 5); } catch (e) {}
 }
 
 function binaSemuaJadual() {
@@ -281,6 +337,10 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     semakToken_(d.token);
 
+    if (d.action === 'authStatus') return jsonOut_(authStatus_());
+    if (d.action === 'daftarPengguna') return jsonOut_({ ok: true, pengguna: daftarPengguna_(d) });
+    if (d.action === 'loginPengguna') return jsonOut_({ ok: true, pengguna: loginPengguna_(d) });
+
     if (d.action === 'murid') {
       const sh = getSS_().getSheetByName(SHEET_SENARAI);
       if (!sh) throw new Error('Tab "' + SHEET_SENARAI + '" tidak dijumpai. Jalankan fungsi sediakan() dahulu.');
@@ -314,9 +374,10 @@ function doPost(e) {
     let hadir = 0;
 
     rekod.forEach(function (r) {
+      if (!r || typeof r !== 'object') throw new Error('Rekod murid tidak sah');
       const kelas = String(r.kelas || d.kelas || '').trim();
       if (r.status === 'Hadir') hadir++;
-      if (!r || !['Hadir', 'Tidak Hadir'].includes(r.status) || typeof r.nama !== 'string' || !r.nama.trim()) throw new Error('Rekod murid tidak sah');
+      if (!['Hadir', 'Tidak Hadir'].includes(r.status) || typeof r.nama !== 'string' || !r.nama.trim()) throw new Error('Rekod murid tidak sah');
       const bil = Number(r.bil);
       if (!Number.isInteger(bil) || bil < 1) throw new Error('Nombor murid tidak sah');
       const baris = [tarikh, selamatSheet_(sesi), selamatSheet_(kelas), bil, selamatSheet_(r.nama.trim()), r.status, selamatSheet_(r.masa), selamatSheet_(r.kaedah), selamatSheet_(r.lewat), Number(r.kaliLewat) || '', selamatSheet_(r.kesalahan), sekarang];
@@ -373,6 +434,8 @@ function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
     semakToken_(p.token);
+
+    if (p.action === 'authStatus') return jsonOut_(authStatus_());
 
     if (p.action !== 'murid') {
       // Semakan: buka URL /exec dalam pelayar untuk sahkan sambungan ke Sheet

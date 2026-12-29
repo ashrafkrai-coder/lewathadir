@@ -40,6 +40,7 @@ Selepas mengubah `Code.gs`, buat **New version** pada deployment yang sama
 | `Jadual` / `Jadual <kelas>` | Murid di baris, tarikh di lajur (✓ hadir, ✗ tidak hadir), jumlah hadir, peratus, dan jumlah hadir setiap hari. Dibina semula setiap kali hantar. |
 | `Log` | Tambah sahaja, tidak pernah ditimpa: satu baris "Hantaran" bagi setiap hantaran dan satu baris "Perubahan" bagi setiap murid yang berubah status (sebelum, selepas, kaedah). |
 | `Senarai` | (pilihan) Nama di lajur A, Kelas di lajur B. |
+| `Pengguna` | Akaun PWA: nama pengguna, e-mel, peranan, salt, hash kata laluan dan masa pendaftaran. Kata laluan asal tidak disimpan. |
 
 Jalankan fungsi `sediakan` sekali (pilih dalam editor Apps Script > Run, atau menu **Hadir Wajah > Sediakan tab**
 selepas muat semula Sheet) supaya tab dicipta serta-merta, tidak perlu tunggu hantaran pertama.
