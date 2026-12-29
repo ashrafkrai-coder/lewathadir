@@ -8,7 +8,8 @@ import { execUrl, matchSheetStudent, sanitize, studentLevel, attendanceSessions 
 
 const MODEL_URL = './vendor/models';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx1phTIJdcq_Gc8ycKgt7-vSWckql00OrD6sLZihDIm2ap13TFumwv6MWTtmvkXEqWmcw/exec';
-const LS = { settings: 'hw.settings', students: 'hw.students', att: 'hw.att', admin: 'hw.admin.auth' };
+const LS = { settings: 'hw.settings', students: 'hw.students', att: 'hw.att', admin: 'hw.admin.auth', accounts: 'hw.accounts', auth: 'hw.auth.session' };
+const ROLES = ['Admin', 'Guru bertugas', 'Guru Disiplin', 'PK HEM', 'Pengetua'];
 const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 8;
 const MARGIN = 0.03; // beza minima antara padanan terbaik & kedua (elak keliru)
@@ -70,7 +71,10 @@ let frames = 0;
 let fpsLast = performance.now();
 let toastTimer = 0;
 let audioCtx = null;
-let isAdmin = sessionStorage.getItem('hw.admin.session') === '1';
+let currentUser = load(LS.auth, null) || (() => {
+  try { return JSON.parse(sessionStorage.getItem(LS.auth) || 'null'); } catch { return null; }
+})();
+let isAdmin = currentUser?.role === 'Admin';
 let adminActivityTimer = 0;
 let adminLastActivity = Date.now();
 
@@ -146,69 +150,104 @@ function refreshStudentClassFilters() {
   }
 }
 
-async function hashAdminPin(pin, salt) {
-  const bytes = new TextEncoder().encode(salt + ':' + pin);
+async function hashSecret(secret, salt) {
+  const bytes = new TextEncoder().encode(salt + ':' + secret);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function initAdminLogin(open = false) {
-  const overlay = $('adminLogin');
-  const setup = !load(LS.admin, null);
-  $('adminPinConfirmWrap').hidden = !setup;
-  $('adminLoginDesc').textContent = setup
-    ? 'Tetapkan PIN pentadbir buat kali pertama. Gunakan sekurang-kurangnya 4 digit.'
-    : 'Masukkan PIN pentadbir untuk mengurus murid dan kehadiran manual.';
-  $('adminLoginTitle').textContent = setup ? 'Tetapkan PIN pentadbir' : 'Log masuk pentadbir';
-  $('adminLoginBtn').textContent = setup ? 'Simpan PIN' : 'Log masuk';
-  overlay.hidden = isAdmin || !open;
-  $('adminPin').value = '';
-  $('adminPinConfirm').value = '';
-  $('adminLoginError').hidden = true;
-  if (!overlay.hidden) setTimeout(() => $('adminPin').focus(), 0);
+function getAccounts() {
+  const accounts = load(LS.accounts, []);
+  return Array.isArray(accounts) ? accounts : [];
+}
+
+function persistAuth(user, remember) {
+  currentUser = user;
+  isAdmin = user.role === 'Admin';
+  const payload = JSON.stringify(user);
+  if (remember) {
+    localStorage.setItem(LS.auth, payload);
+    sessionStorage.removeItem(LS.auth);
+  } else {
+    localStorage.removeItem(LS.auth);
+    sessionStorage.setItem(LS.auth, payload);
+  }
+}
+
+function clearAuth() {
+  localStorage.removeItem(LS.auth);
+  sessionStorage.removeItem(LS.auth);
+  currentUser = null;
+  isAdmin = false;
+}
+
+function initAuth(open = true) {
+  const overlay = $('authOverlay');
+  overlay.hidden = Boolean(currentUser) && !open;
+  $('authError').hidden = true;
+  $('authRegisterForm').hidden = $('authMode').value !== 'register';
+  if (open && !currentUser) setTimeout(() => $('authUsername').focus(), 0);
   updateAdminMode();
 }
 
-async function loginAdmin() {
-  const pin = $('adminPin').value.trim();
-  const confirmPin = $('adminPinConfirm').value.trim();
-  const error = $('adminLoginError');
+async function submitAuth() {
+  const mode = $('authMode').value;
+  const username = $('authUsername').value.trim();
+  const password = $('authPassword').value;
+  const email = $('authEmail').value.trim();
+  const error = $('authError');
   error.hidden = true;
-  if (!/^\d{4,12}$/.test(pin)) {
-    error.textContent = 'PIN mesti 4 hingga 12 digit.';
+  if (!/^[A-Za-z0-9_.-]{3,40}$/.test(username)) {
+    error.textContent = 'Nama pengguna mesti 3 hingga 40 aksara (huruf/nombor).';
+    error.hidden = false;
+    return;
+  }
+  if (password.length < 8) {
+    error.textContent = 'Kata laluan mesti sekurang-kurangnya 8 aksara.';
     error.hidden = false;
     return;
   }
 
-  const stored = load(LS.admin, null);
-  if (!stored) {
-    if (pin !== confirmPin) {
-      error.textContent = 'Sahkan PIN tidak sepadan.';
+  const accounts = getAccounts();
+  if (mode === 'register') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      error.textContent = 'Sila masukkan alamat e-mel yang sah.';
+      error.hidden = false;
+      return;
+    }
+    const firstRegistration = accounts.length === 0;
+    const role = firstRegistration ? 'Admin' : $('authRole').value;
+    if (!ROLES.includes(role) || (role === 'Admin' && !firstRegistration)) {
+      error.textContent = 'Sila pilih peranan yang sah.';
+      error.hidden = false;
+      return;
+    }
+    if (accounts.some((account) => account.username.toLowerCase() === username.toLowerCase())) {
+      error.textContent = 'Nama pengguna sudah digunakan.';
       error.hidden = false;
       return;
     }
     const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    if (!save(LS.admin, { salt, hash: await hashAdminPin(pin, salt) })) return;
+    const account = { username, email, displayName: username, role, salt, hash: await hashSecret(password, salt) };
+    accounts.push(account);
+    if (!save(LS.accounts, accounts)) return;
+    persistAuth({ username, displayName: username, role }, $('authRemember').checked);
+    $('authOverlay').hidden = true;
+    toast(`Pendaftaran berjaya sebagai ${role}. Anda telah log masuk.`, 'ok');
   } else {
-    const hash = await hashAdminPin(pin, stored.salt);
-    if (hash !== stored.hash) {
-      error.textContent = 'PIN tidak betul.';
+    const account = accounts.find((item) => item.username.toLowerCase() === username.toLowerCase());
+    if (!account || (await hashSecret(password, account.salt)) !== account.hash) {
+      error.textContent = 'Nama pengguna atau kata laluan tidak betul.';
       error.hidden = false;
-      $('adminPin').select();
       return;
     }
+    persistAuth({ username: account.username, displayName: account.username, role: account.role }, $('authRemember').checked);
+    $('authOverlay').hidden = true;
+    toast('Log masuk berjaya.', 'ok');
   }
-
-  isAdmin = true;
-  sessionStorage.setItem('hw.admin.session', '1');
-  $('adminLogin').hidden = true;
-  $('logoutBtn').hidden = false;
-  $('loginAdminBtn').hidden = true;
   updateAdminMode();
   renderAttendance();
-  initConsent();
-  startAdminTimeout();
-  toast('Log masuk pentadbir berjaya.', 'ok');
+  if (isAdmin) initConsent();
 }
 
 function startAdminTimeout() {
@@ -231,16 +270,18 @@ function startAdminTimeout() {
 
 function requireAdmin(action) {
   if (isAdmin) return true;
-  initAdminLogin(true);
-  $('adminLoginDesc').textContent = action || 'Log masuk pentadbir untuk meneruskan tindakan ini.';
-  setTimeout(() => $('adminPin').focus(), 0);
+  initAuth(true);
+  $('authError').textContent = action || 'Log masuk sebagai Admin untuk meneruskan tindakan ini.';
+  $('authError').hidden = false;
+  setTimeout(() => $('authUsername').focus(), 0);
   return false;
 }
 
 function updateAdminMode() {
   document.querySelectorAll('[data-admin-only]').forEach((el) => { el.hidden = !isAdmin; });
-  $('loginAdminBtn').hidden = isAdmin;
-  $('logoutBtn').hidden = !isAdmin;
+  $('loginBtn').hidden = Boolean(currentUser);
+  $('logoutBtn').hidden = !currentUser;
+  $('userBadge').textContent = currentUser ? `${currentUser.displayName} · ${currentUser.role}` : '';
   if (!isAdmin && document.querySelector('.tab-btn.active')?.dataset.tab !== 'scan') switchTab('scan');
   renderAttendance();
 }
@@ -1201,22 +1242,43 @@ function initConsent() {
   });
 }
 
-/* Pentadbir */
-$('loginAdminBtn').addEventListener('click', () => initAdminLogin(true));
-$('adminLoginBtn').addEventListener('click', loginAdmin);
-$('adminLoginCancel').addEventListener('click', () => { $('adminLogin').hidden = true; });
-$('adminPin').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') loginAdmin();
-});
-$('adminPinConfirm').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') loginAdmin();
-});
+/* Akaun pengguna */
+function updateAuthForm() {
+  const register = $('authMode').value === 'register';
+  $('authRegisterForm').hidden = !register;
+  $('authTabLogin').classList.toggle('active', !register);
+  $('authTabRegister').classList.toggle('active', register);
+  $('authTabLogin').setAttribute('aria-selected', String(!register));
+  $('authTabRegister').setAttribute('aria-selected', String(register));
+  $('authSubmit').textContent = register ? 'Daftar & log masuk' : 'Log masuk';
+  $('authTitle').textContent = register ? 'Daftar akaun' : 'Log masuk';
+  $('authDesc').textContent = register
+    ? (getAccounts().length === 0 ? 'Pendaftaran pertama akan diberikan peranan Admin.' : 'Cipta akaun dan pilih peranan anda.')
+    : 'Log masuk untuk merekod dan mengurus kehadiran.';
+  $('authPassword').autocomplete = register ? 'new-password' : 'current-password';
+  if (register) {
+    const firstRegistration = getAccounts().length === 0;
+    $('authRoleField').hidden = firstRegistration;
+    if (firstRegistration) {
+      $('authRole').innerHTML = '<option value="Admin">Admin</option>';
+    } else {
+      $('authRole').innerHTML = ROLES.filter((role) => role !== 'Admin')
+        .map((role) => `<option value="${role}">${role}</option>`).join('');
+    }
+  }
+}
+$('authMode').addEventListener('change', updateAuthForm);
+$('authSubmit').addEventListener('click', submitAuth);
+['authUsername', 'authPassword', 'authEmail'].forEach((id) => on(id, 'keydown', (e) => {
+  if (e.key === 'Enter') submitAuth();
+}));
+$('authTabLogin').addEventListener('click', () => { $('authMode').value = 'login'; updateAuthForm(); });
+$('authTabRegister').addEventListener('click', () => { $('authMode').value = 'register'; updateAuthForm(); });
+$('loginBtn').addEventListener('click', () => initAuth(true));
 $('logoutBtn').addEventListener('click', () => {
-  sessionStorage.removeItem('hw.admin.session');
-  isAdmin = false;
-  $('logoutBtn').hidden = true;
+  clearAuth();
   updateAdminMode();
-  initAdminLogin(false);
+  initAuth(true);
 });
 
 /* Rangkaian & pemasangan */
@@ -1278,7 +1340,6 @@ updateNet();
 renderAttendance();
 renderStudents();
 updateAdminMode();
-$('logoutBtn').hidden = !isAdmin;
-initAdminLogin(false).then(() => {
-  if (isAdmin) initConsent();
-});
+updateAuthForm();
+initAuth(false);
+if (currentUser && isAdmin) initConsent();

@@ -27,7 +27,7 @@
           <div class="nav-network"><span id="netBadge" class="net-light pill-online" role="status" title="Dalam talian" aria-label="Dalam talian"></span><span id="netText">Dalam talian</span></div>
         </div>
       </div>
-      <div class="nav-side nav-right"><button id="loginAdminBtn" class="btn-link">Pentadbir</button><button id="logoutBtn" class="btn-link" hidden>Log keluar</button><button id="installBtn" class="btn-link" hidden>Pasang</button></div>
+      <div class="nav-side nav-right"><span id="userBadge" class="muted"></span><button id="loginBtn" class="btn-link" hidden>Log masuk</button><button id="logoutBtn" class="btn-link" hidden>Log keluar</button><button id="installBtn" class="btn-link" hidden>Pasang</button></div>
     </header>
 
     <main class="main">
@@ -278,23 +278,27 @@
     </nav>
   </div>
 
-  <!-- Log masuk pentadbir -->
-  <div id="adminLogin" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+  <!-- Login dan pendaftaran akaun -->
+  <div id="authOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="sheet admin-login-sheet">
-      <div class="sheet-icon" aria-hidden="true">A</div>
-      <h2 id="adminLoginTitle">Log masuk pentadbir</h2>
-      <p id="adminLoginDesc" class="muted">Masukkan PIN pentadbir untuk mengurus murid dan kehadiran manual.</p>
-      <label class="login-field">
-        <span id="adminPinLabel">PIN pentadbir</span>
-        <input id="adminPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="12" />
-      </label>
-      <label id="adminPinConfirmWrap" class="login-field" hidden>
-        <span>Sahkan PIN</span>
-        <input id="adminPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="12" />
-      </label>
-      <p id="adminLoginError" class="login-error" role="alert" hidden></p>
-      <button id="adminLoginBtn" class="btn btn-primary block">Log masuk</button>
-      <button id="adminLoginCancel" class="btn btn-link block" type="button">Kembali ke paparan umum</button>
+      <div class="auth-mark"><img src="icons/logo-smk-taman-medan.jpg" alt="Logo SMK Taman Medan" /></div>
+      <p class="auth-kicker">HADIR LEWAT</p>
+      <h2 id="authTitle">Log masuk</h2>
+      <p id="authDesc" class="muted">Log masuk untuk merekod dan mengurus kehadiran.</p>
+      <div class="auth-tabs" role="tablist" aria-label="Mod akaun">
+        <button id="authTabLogin" class="auth-tab active" type="button" role="tab" aria-selected="true">Log masuk</button>
+        <button id="authTabRegister" class="auth-tab" type="button" role="tab" aria-selected="false">Daftar</button>
+      </div>
+      <select id="authMode" hidden><option value="login">Log masuk</option><option value="register">Daftar akaun</option></select>
+      <label class="login-field"><span>Nama pengguna</span><input id="authUsername" type="text" autocomplete="username" maxlength="40" /></label>
+      <label class="login-field"><span>Kata laluan</span><input id="authPassword" type="password" autocomplete="current-password" minlength="8" /></label>
+      <div id="authRegisterForm" hidden>
+        <label class="login-field"><span>E-mel</span><input id="authEmail" type="email" autocomplete="email" maxlength="120" /></label>
+        <label id="authRoleField" class="login-field"><span>Peranan</span><select id="authRole"><option>Guru bertugas</option><option>Guru Disiplin</option><option>PK HEM</option><option>Pengetua</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="authRemember" checked /><span>Ingat saya pada peranti ini</span></label>
+      <p id="authError" class="login-error" role="alert" hidden></p>
+      <button id="authSubmit" class="btn btn-primary block">Log masuk</button>
     </div>
   </div>
 
