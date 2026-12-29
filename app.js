@@ -197,13 +197,13 @@ async function submitAuth() {
   const email = $('authEmail').value.trim();
   const error = $('authError');
   error.hidden = true;
-  if (!/^[A-Za-z0-9_.-]{3,40}$/.test(username)) {
-    error.textContent = 'Nama pengguna mesti 3 hingga 40 aksara (huruf/nombor).';
+  if (!username) {
+    error.textContent = 'Sila masukkan nama pengguna.';
     error.hidden = false;
     return;
   }
-  if (password.length < 8) {
-    error.textContent = 'Kata laluan mesti sekurang-kurangnya 8 aksara.';
+  if (!/^(?=.*\p{L})(?=.*\p{N})(?=.*[^\p{L}\p{N}\s]).{8,}$/u.test(password)) {
+    error.textContent = 'Kata laluan mesti sekurang-kurangnya 8 aksara dan mengandungi huruf, nombor serta simbol.';
     error.hidden = false;
     return;
   }
